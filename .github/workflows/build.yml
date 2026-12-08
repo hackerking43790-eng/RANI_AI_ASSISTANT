@@ -11,19 +11,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools
 
       - name: Install Android SDK
         run: |
@@ -32,53 +30,15 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Extract RANI Source
-        run: |
-          echo "Checking ZIP files..."
-          ls -lah
-
-          ZIP_FILE=$(find . -maxdepth 4 -type f -iname "*.zip" | head -n 1)
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No ZIP source file found!"
-            exit 1
-          fi
-
-          echo "Found ZIP: $ZIP_FILE"
-          mkdir -p source
-          unzip -q "$ZIP_FILE" -d source
-
-          echo "Source extracted successfully!"
-          ls -lah source
+        with:
+          gradle-version: '8.9'
 
       - name: Build APK
-        run: |
-          GRADLEW=$(find source -type f -name gradlew | head -n 1)
-
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: Gradle wrapper not found!"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          cd "$PROJECT_DIR"
-
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -f "$APK_PATH" ]; then
-            echo "ERROR: APK file not found!"
-            exit 1
-          fi
-
-          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RANI-AI-APK
-          path: ${{ env.APK_PATH }}
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
