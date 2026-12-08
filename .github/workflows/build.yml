@@ -1,5 +1,4 @@
 
-
 name: Build RANI AI APK
 
 on:
@@ -27,22 +26,59 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Extract RANI Source
-        run: unzip -q RANI_AI_Android_Source.zip -d source
+        run: |
+          echo "Checking ZIP files..."
+          ls -lah
+
+          ZIP_FILE=$(find . -maxdepth 4 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP source file found!"
+            exit 1
+          fi
+
+          echo "Found ZIP: $ZIP_FILE"
+          mkdir -p source
+          unzip -q "$ZIP_FILE" -d source
+
+          echo "Source extracted successfully!"
+          ls -lah source
 
       - name: Build APK
         run: |
-          cd source
+          GRADLEW=$(find source -type f -name gradlew | head -n 1)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: Gradle wrapper not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          cd "$PROJECT_DIR"
+
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
+
+          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK file not found!"
+            exit 1
+          fi
+
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RANI-AI-APK
-          path: source/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
